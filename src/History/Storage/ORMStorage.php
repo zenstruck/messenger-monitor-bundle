@@ -209,7 +209,18 @@ final class ORMStorage implements Storage
 
     private function queryBuilderFor(Specification $specification, bool $order = true, bool $filterStatus = true): QueryBuilder
     {
-        [$from, $to, $status, $messageType, $transport, $tags, $notTags, $sort, $runId, $search] = \array_values($specification->toArray());
+        [
+            'from' => $from,
+            'to' => $to,
+            'status' => $status,
+            'message_type' => $messageType,
+            'transport' => $transport,
+            'tags' => $tags,
+            'not_tags' => $notTags,
+            'sort' => $sort,
+            'run_id' => $runId,
+            'search' => $search,
+        ] = $specification->toArray();
 
         $qb = $this->repository()->createQueryBuilder('m');
 

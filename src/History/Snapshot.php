@@ -84,7 +84,9 @@ final class Snapshot extends Metric
             return $this->totalSeconds;
         }
 
-        [$from, $to] = \array_values($this->specification->toArray());
+        $bounds = $this->specification->toArray();
+        $from = $bounds['from'];
+        $to = $bounds['to'];
 
         if (!$from) {
             $from = $this->storage->filter(Specification::new()->sortAscending())->first()?->finishedAt();
