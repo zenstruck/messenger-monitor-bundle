@@ -1,6 +1,6 @@
 # Upgrade Guide
 
-## Unreleased
+## 0.8.0
 
 * `ProcessedMessage` has three new nullable string columns: `message_id`, `correlation_id`, and
   `causation_id`, with non-unique indexes on `message_id` and `correlation_id`. Generate and run
