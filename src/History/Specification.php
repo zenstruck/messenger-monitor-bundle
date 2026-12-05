@@ -227,9 +227,9 @@ final class Specification
         ];
     }
 
-    public function snapshot(Storage $storage): Snapshot
+    public function results(Storage $storage): ResultSet
     {
-        return new Snapshot($storage, $this);
+        return new ResultSet($storage, $this);
     }
 
     public function filters(Storage $storage): Filters

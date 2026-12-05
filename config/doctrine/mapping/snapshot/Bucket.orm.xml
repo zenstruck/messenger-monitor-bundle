@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping http://doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <mapped-superclass name="Zenstruck\Messenger\Monitor\Snapshot\Storage\Bucket">
+        <id name="bucketStart" column="bucket_start" type="datetime_immutable" />
+        <id name="messageType" column="message_type" length="255" />
+        <id name="transport" column="transport" length="255" />
+        <field name="successCount" column="success_count" type="bigint" />
+        <field name="failureCount" column="failure_count" type="bigint" />
+        <field name="waitTimeSum" column="wait_time_sum" type="bigint" />
+        <field name="handlingTimeSum" column="handling_time_sum" type="bigint" />
+    </mapped-superclass>
+</doctrine-mapping>

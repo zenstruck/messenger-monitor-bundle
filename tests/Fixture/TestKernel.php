@@ -22,6 +22,7 @@ use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Zenstruck\Foundry\ZenstruckFoundryBundle;
 use Zenstruck\Messenger\Monitor\Tests\Fixture\Entity\ProcessedMessage;
+use Zenstruck\Messenger\Monitor\Tests\Fixture\Entity\SnapshotBucket;
 use Zenstruck\Messenger\Monitor\Tests\Fixture\Message\MessageA;
 use Zenstruck\Messenger\Monitor\Tests\Fixture\Message\MessageAHandler;
 use Zenstruck\Messenger\Monitor\Tests\Fixture\Message\MessageB;
@@ -69,6 +70,7 @@ final class TestKernel extends Kernel
         ]);
 
         $c->loadFromExtension('zenstruck_messenger_monitor', [
+            'snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class],
             'storage' => [
                 'orm' => [
                     'entity_class' => ProcessedMessage::class,

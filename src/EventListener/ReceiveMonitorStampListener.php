@@ -18,8 +18,8 @@ use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Zenstruck\Messenger\Monitor\Stamp\DisableHistoryStamp;
 use Zenstruck\Messenger\Monitor\Stamp\DisableInputStoreStamp;
-use Zenstruck\Messenger\Monitor\Stamp\DisableMonitoringStamp;
 use Zenstruck\Messenger\Monitor\Stamp\EnableInputStoreStamp;
 use Zenstruck\Messenger\Monitor\Stamp\ExecutionStamp;
 use Zenstruck\Messenger\Monitor\Stamp\HandlerMetricsStamp;
@@ -136,7 +136,7 @@ final class ReceiveMonitorStampListener
             return true;
         }
 
-        if (!$stamp = DisableMonitoringStamp::firstFrom($envelope)) {
+        if (!$stamp = DisableHistoryStamp::firstFrom($envelope)) {
             return false;
         }
 

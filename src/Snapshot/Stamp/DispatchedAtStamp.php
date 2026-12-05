@@ -9,15 +9,14 @@
  * file that was distributed with this source code.
  */
 
-namespace Zenstruck\Messenger\Monitor\Stamp;
+namespace Zenstruck\Messenger\Monitor\Snapshot\Stamp;
 
-/**
- * @author Kevin Bond <kevinbond@gmail.com>
- */
-#[\Attribute(\Attribute::TARGET_CLASS)]
-final class DisableMonitoringStamp extends AttributeStamp
+use Symfony\Component\Messenger\Stamp\StampInterface;
+
+/** @internal */
+final class DispatchedAtStamp implements StampInterface
 {
-    public function __construct(public readonly bool $onlyWhenNoHandler = false)
+    public function __construct(public readonly \DateTimeImmutable $at)
     {
     }
 }

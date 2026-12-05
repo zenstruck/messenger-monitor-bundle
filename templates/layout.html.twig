@@ -241,8 +241,12 @@
                             </li>
                         {% endif %}
 
-                        {{ nav_link('history', route, 'monitor-history', 'History') }}
-                        {{ nav_link('statistics', route, 'monitor-statistics', 'Statistics') }}
+                        {% if helper.hasHistory %}
+                            {{ nav_link('history', route, 'monitor-history', 'History') }}
+                        {% endif %}
+                        {% if helper.hasSnapshots %}
+                            {{ nav_link('statistics', route, 'monitor-statistics', 'Statistics') }}
+                        {% endif %}
 
                         {% if helper.schedules and helper.schedules|length %}
                             {% set schedule_health = 'success' %}

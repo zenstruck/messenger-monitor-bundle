@@ -13,6 +13,7 @@ namespace Zenstruck\Messenger\Monitor\DependencyInjection;
 
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpKernel\DependencyInjection\ConfigurableExtension;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Scheduler\Schedule;
 use Zenstruck\Messenger\Monitor\History\Model\ProcessedMessage;
+use Zenstruck\Messenger\Monitor\Snapshot\Storage\Bucket;
 
 /**
  * @author Kevin Bond <kevinbond@gmail.com>
@@ -44,7 +46,7 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
                             ->defaultFalse()
                         ->end()
                         ->arrayNode('exclude')
-                            ->info('Message classes to disable monitoring for (can be abstract/interface)')
+                            ->info('Message classes to exclude from history (can be abstract/interface)')
                             ->scalarPrototype()
                                 ->validate()
                                     ->ifTrue(static fn($v) => !\class_exists($v) && !\interface_exists($v))
@@ -67,6 +69,25 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
                                 ->end()
                             ->end()
                         ->end()
+                    ->end()
+                ->end()
+                ->arrayNode('snapshots')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->booleanNode('enabled')->defaultFalse()->end()
+                        ->scalarNode('store')
+                            ->info('Use "doctrine" or a service ID implementing Snapshot\\Store.')
+                            ->cannotBeEmpty()
+                            ->defaultValue('doctrine')
+                        ->end()
+                        ->scalarNode('entity_class')
+                            ->info(\sprintf('For the Doctrine store, your entity class extending "%s".', Bucket::class))
+                            ->validate()
+                                ->ifTrue(static fn($v) => Bucket::class === $v || !\is_a($v, Bucket::class, true))
+                                ->thenInvalid(\sprintf('Your snapshot entity class must extend "%s".', Bucket::class))
+                            ->end()
+                        ->end()
+                        ->scalarNode('entity_manager')->defaultValue('default')->end()
                     ->end()
                 ->end()
                 ->arrayNode('cache')
@@ -110,7 +131,13 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
             $loader->load('mailer.php');
         }
 
-        if ($entity = $mergedConfig['storage']['orm']['entity_class'] ?? null) {
+        $entity = $mergedConfig['storage']['orm']['entity_class'] ?? null;
+
+        if ($entity && !$mergedConfig['snapshots']['enabled']) {
+            throw new InvalidConfigurationException('History storage requires snapshots.enabled: true.');
+        }
+
+        if ($entity) {
             $loader->load('storage_orm.php');
             $container->setParameter(
                 'zenstruck_messenger_monitor.history.orm_manager',
@@ -130,6 +157,27 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
 
             if (!\class_exists(Schedule::class)) {
                 $container->removeDefinition('.zenstruck_messenger_monitor.command.schedule_purge');
+            }
+        }
+
+        if ($mergedConfig['snapshots']['enabled']) {
+            $loader->load('snapshot.php');
+
+            if ('doctrine' === $mergedConfig['snapshots']['store']) {
+                $bucketClass = $mergedConfig['snapshots']['entity_class'] ?? null;
+
+                if (!$bucketClass) {
+                    throw new InvalidConfigurationException('The Doctrine snapshot store requires snapshots.entity_class.');
+                }
+
+                $loader->load('snapshot_orm.php');
+                $manager = $mergedConfig['snapshots']['entity_manager'];
+                $container->setParameter('zenstruck_messenger_monitor.snapshot.orm_manager', $manager);
+                $container->getDefinition('zenstruck_messenger_monitor.snapshot.store')
+                    ->setArgument(0, new Reference('doctrine.orm.'.$manager.'_entity_manager'))
+                    ->setArgument(1, $bucketClass);
+            } else {
+                $container->setAlias('zenstruck_messenger_monitor.snapshot.store', $mergedConfig['snapshots']['store']);
             }
         }
     }

@@ -43,11 +43,15 @@
                         <th>ID</th>
                         <th>Message</th>
                         <th colspan="2" class="text-center">Trigger</th>
-                        <th class="text-center"><abbr title="Number of runs stored in history">Runs</abbr></th>
-                        <th>Last Run</th>
+                        {% if helper.hasHistory %}
+                            <th class="text-center"><abbr title="Number of runs stored in history">Runs</abbr></th>
+                            <th>Last Run</th>
+                        {% endif %}
                         <th>Estimated Next Run</th>
-                        <th class="text-center">Last Duration</th>
-                        <th class="text-center">Last Memory</th>
+                        {% if helper.hasHistory %}
+                            <th class="text-center">Last Duration</th>
+                            <th class="text-center">Last Memory</th>
+                        {% endif %}
                         <th>&nbsp;</th>
                     </tr>
                     </thead>
@@ -99,31 +103,33 @@
                                 {% endif %}
                             </td>
 
-                            {% set history = task.history %}
+                            {% if helper.hasHistory %}
+                                {% set history = task.history %}
 
-                            <td class="text-center">
-                                {{ history.totalCount }}
+                                <td class="text-center">
+                                    {{ history.totalCount }}
 
-                                {% if history.failureCount %}
-                                    <em>(<strong class="text-danger">{{ history.failureCount }}</strong> failures)</em>
-                                {% endif %}
-                            </td>
+                                    {% if history.failureCount %}
+                                        <em>(<strong class="text-danger">{{ history.failureCount }}</strong> failures)</em>
+                                    {% endif %}
+                                </td>
 
-                            {% set message = history.messages.first %}
+                                {% set message = history.messages.first %}
 
-                            <td{% if message %} class="{{ message.isFailure ? 'text-danger' : 'text-success'}}"{% endif %}>
-                                {% if message and message.isFailure %}
-                                    <svg fill="currentcolor" height="1em" width="1em" class="me-1 align-text-bottom" role="img" aria-label="Error:"><use xlink:href="#exclamation-triangle-fill"/></svg>
-                                {% elseif message %}
-                                    <svg fill="currentcolor" height="1em" width="1em" class="me-1 align-text-bottom" role="img" aria-label="Success:"><use xlink:href="#check-circle-fill"/></svg>
-                                {% endif %}
+                                <td{% if message %} class="{{ message.isFailure ? 'text-danger' : 'text-success'}}"{% endif %}>
+                                    {% if message and message.isFailure %}
+                                        <svg fill="currentcolor" height="1em" width="1em" class="me-1 align-text-bottom" role="img" aria-label="Error:"><use xlink:href="#exclamation-triangle-fill"/></svg>
+                                    {% elseif message %}
+                                        <svg fill="currentcolor" height="1em" width="1em" class="me-1 align-text-bottom" role="img" aria-label="Success:"><use xlink:href="#check-circle-fill"/></svg>
+                                    {% endif %}
 
-                                {% if message %}
-                                    <abbr title="{{ message.finishedAt|date('c') }}">{{ helper.formatTime(message.finishedAt) }}</abbr>
-                                {% else %}
-                                    <em class="text-secondary">Never</em>
-                                {% endif %}
-                            </td>
+                                    {% if message %}
+                                        <abbr title="{{ message.finishedAt|date('c') }}">{{ helper.formatTime(message.finishedAt) }}</abbr>
+                                    {% else %}
+                                        <em class="text-secondary">Never</em>
+                                    {% endif %}
+                                </td>
+                            {% endif %}
                             {% set nextRun = trigger.nextRunDate %}
                             <td>
                                 {% if nextRun %}
@@ -132,22 +138,24 @@
                                     <em class="text-secondary">-</em>
                                 {% endif %}
                             </td>
-                            <td class="text-center">
-                                {% if message %}
-                                    <abbr title="{{ (message.timeToHandle / 1000)|round(3) }}s">{{ helper.formatDuration(message.timeToHandle) }}</abbr>
-                                {% else %}
-                                    <em class="text-secondary">-</em>
-                                {% endif %}
-                            </td>
-                            <td class="text-center">
-                                {% if message %}
-                                    {{ message.memoryUsage }}
-                                {% else %}
-                                    <em class="text-secondary">-</em>
-                                {% endif %}
-                            </td>
+                            {% if helper.hasHistory %}
+                                <td class="text-center">
+                                    {% if message %}
+                                        <abbr title="{{ (message.timeToHandle / 1000)|round(3) }}s">{{ helper.formatDuration(message.timeToHandle) }}</abbr>
+                                    {% else %}
+                                        <em class="text-secondary">-</em>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if message %}
+                                        {{ message.memoryUsage }}
+                                    {% else %}
+                                        <em class="text-secondary">-</em>
+                                    {% endif %}
+                                </td>
+                            {% endif %}
                             <td>
-                                {% if message %}
+                                {% if helper.hasHistory and message %}
                                     <a href="{{ path('zenstruck_messenger_monitor_detail', {id: message.id}) }}" class="btn btn-sm btn-secondary d-inline-flex align-items-center" data-controller="message-details" data-action="message-details#click">
                                         <svg fill="currentcolor" height="1em" width="1em" class="me-2"><use xlink:href="#search-icon"/></svg>
                                         Details...

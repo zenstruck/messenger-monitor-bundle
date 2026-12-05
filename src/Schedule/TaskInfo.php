@@ -13,7 +13,7 @@ namespace Zenstruck\Messenger\Monitor\Schedule;
 
 use Symfony\Component\Scheduler\Generator\MessageContext;
 use Symfony\Component\Scheduler\RecurringMessage;
-use Zenstruck\Messenger\Monitor\History\Snapshot;
+use Zenstruck\Messenger\Monitor\History\ResultSet;
 use Zenstruck\Messenger\Monitor\History\Specification;
 use Zenstruck\Messenger\Monitor\History\Storage;
 use Zenstruck\Messenger\Monitor\Stamp\TagStamp;
@@ -80,11 +80,11 @@ final class TaskInfo
     /**
      * @param Specification|Input|null $specification
      */
-    public function history(Specification|array|null $specification = null): Snapshot
+    public function history(Specification|array|null $specification = null): ResultSet
     {
         return Specification::create($specification)
             ->with(TagStamp::forSchedule($this)->value)
-            ->snapshot($this->storage ?? throw new \LogicException('No history storage configured.'))
+            ->results($this->storage ?? throw new \LogicException('No history storage configured.'))
         ;
     }
 }

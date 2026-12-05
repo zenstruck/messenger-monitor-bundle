@@ -54,7 +54,7 @@ return static function (ContainerConfigurator $container): void {
             ->args([
                 service('zenstruck_messenger_monitor.workers'),
                 service('zenstruck_messenger_monitor.transports'),
-                service('zenstruck_messenger_monitor.history.storage')->nullOnInvalid(),
+                service('zenstruck_messenger_monitor.snapshot.store')->nullOnInvalid(),
             ])
             ->tag('console.command')
 
@@ -66,6 +66,7 @@ return static function (ContainerConfigurator $container): void {
                 service('zenstruck_messenger_monitor.schedules')->nullOnInvalid(),
                 service('time.datetime_formatter')->nullOnInvalid(),
                 service('security.csrf.token_manager')->nullOnInvalid(),
+                service('zenstruck_messenger_monitor.snapshot.store')->nullOnInvalid(),
             ])
             ->alias(ViewHelper::class, 'zenstruck_messenger_monitor.view_helper')
 

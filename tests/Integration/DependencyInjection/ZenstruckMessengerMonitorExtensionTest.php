@@ -32,7 +32,12 @@ use Zenstruck\Messenger\Monitor\History\Storage;
 use Zenstruck\Messenger\Monitor\History\Storage\ORMStorage;
 use Zenstruck\Messenger\Monitor\Middleware\InboxMonitoringMiddleware;
 use Zenstruck\Messenger\Monitor\Middleware\SchedulerMonitoringMiddleware;
+use Zenstruck\Messenger\Monitor\Snapshot\RecordListener;
+use Zenstruck\Messenger\Monitor\Snapshot\Storage\ORMStore as SnapshotORMStore;
+use Zenstruck\Messenger\Monitor\Snapshot\Store as SnapshotStore;
 use Zenstruck\Messenger\Monitor\Tests\Fixture\Entity\ProcessedMessage as ProcessedMessageImpl;
+use Zenstruck\Messenger\Monitor\Tests\Fixture\Entity\SnapshotBucket;
+use Zenstruck\Messenger\Monitor\Tests\Fixture\SnapshotStore as CustomSnapshotStore;
 use Zenstruck\Messenger\Monitor\Transports;
 use Zenstruck\Messenger\Monitor\Worker\CooldownStrategyLocator;
 use Zenstruck\Messenger\Monitor\Workers;
@@ -52,9 +57,52 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
         $this->assertContainerBuilderHasAlias(Transports::class, 'zenstruck_messenger_monitor.transports');
         $this->assertContainerBuilderHasAlias(Workers::class, 'zenstruck_messenger_monitor.workers');
         $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasAliasConstraint(Storage::class)));
+        $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasAliasConstraint(SnapshotStore::class)));
         $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasServiceDefinitionConstraint('.zenstruck_messenger_monitor.listener.add_monitor_stamp')));
         $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasServiceDefinitionConstraint('.zenstruck_messenger_monitor.listener.receive_monitor_stamp')));
         $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasServiceDefinitionConstraint('.zenstruck_messenger_monitor.listener.handle_monitor_stamp')));
+    }
+
+    /** @test */
+    public function snapshots_can_be_enabled_without_history(): void
+    {
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class]]);
+
+        $this->assertContainerBuilderHasService('zenstruck_messenger_monitor.snapshot.store', SnapshotORMStore::class);
+        $this->assertContainerBuilderHasAlias(SnapshotStore::class, 'zenstruck_messenger_monitor.snapshot.store');
+        $this->assertContainerBuilderHasService('.zenstruck_messenger_monitor.snapshot.listener', RecordListener::class);
+        $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasAliasConstraint(Storage::class)));
+    }
+
+    /** @test */
+    public function a_custom_snapshot_store_does_not_load_doctrine_storage(): void
+    {
+        $this->container->register('app.snapshot_store', CustomSnapshotStore::class);
+        $this->load(['snapshots' => ['enabled' => true, 'store' => 'app.snapshot_store']]);
+
+        $this->assertContainerBuilderHasAlias('zenstruck_messenger_monitor.snapshot.store', 'app.snapshot_store');
+        $this->assertContainerBuilderHasAlias(SnapshotStore::class, 'zenstruck_messenger_monitor.snapshot.store');
+        $this->assertContainerBuilderHasService('.zenstruck_messenger_monitor.snapshot.listener', RecordListener::class);
+        $this->assertThat($this->container, new LogicalNot(new ContainerBuilderHasServiceDefinitionConstraint('zenstruck_messenger_monitor.snapshot.store')));
+        $this->assertFalse($this->container->hasParameter('zenstruck_messenger_monitor.snapshot.orm_enabled'));
+    }
+
+    /** @test */
+    public function doctrine_snapshot_store_requires_a_bucket_entity(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The Doctrine snapshot store requires snapshots.entity_class.');
+
+        $this->load(['snapshots' => ['enabled' => true]]);
+    }
+
+    /** @test */
+    public function history_requires_snapshots(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('History storage requires snapshots.enabled: true.');
+
+        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
     }
 
     /** @test */
@@ -78,7 +126,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
      */
     public function orm_config(): void
     {
-        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
 
         $this->assertContainerBuilderHasAlias(Transports::class, 'zenstruck_messenger_monitor.transports');
         $this->assertContainerBuilderHasAlias(Workers::class, 'zenstruck_messenger_monitor.workers');
@@ -96,7 +144,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
      */
     public function storage_without_auto_stamp(): void
     {
-        $this->load(['storage' => [
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => [
             'orm' => ['entity_class' => ProcessedMessageImpl::class],
             'auto_stamp' => false,
         ]]);
@@ -110,7 +158,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
     /** @test */
     public function captures_execution_measurements_when_handler_events_are_available(): void
     {
-        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
         $service = '.zenstruck_messenger_monitor.listener.capture_execution';
 
         if (!\class_exists(HandlerSuccessEvent::class)) {
@@ -128,7 +176,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
     /** @test */
     public function registers_inbox_monitoring_only_when_supported(): void
     {
-        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
         $service = '.zenstruck_messenger_monitor.middleware.inbox';
 
         if (!\class_exists(InboxMiddleware::class)) {
@@ -145,7 +193,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
      */
     public function orm_config_uses_default_entity_manager(): void
     {
-        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class]]]);
 
         $this->assertContainerBuilderHasParameter('zenstruck_messenger_monitor.history.orm_manager', 'default');
     }
@@ -155,7 +203,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
      */
     public function orm_config_with_custom_entity_manager(): void
     {
-        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class, 'entity_manager' => 'custom']]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class, 'entity_manager' => 'custom']]]);
 
         $this->assertContainerBuilderHasParameter('zenstruck_messenger_monitor.history.orm_manager', 'custom');
     }
@@ -167,6 +215,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
     {
         $this->container->setParameter('zenstruck_messenger_monitor.history.orm_manager', 'legacy');
         $this->container->loadFromExtension('zenstruck_messenger_monitor', [
+            'snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class],
             'storage' => ['orm' => ['entity_class' => ProcessedMessageImpl::class, 'entity_manager' => 'custom']],
         ]);
 
@@ -181,7 +230,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
      */
     public function storage_with_excluded_classes(): void
     {
-        $this->load(['storage' => [
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => [
             'orm' => ['entity_class' => ProcessedMessageImpl::class],
             'exclude' => ['stdClass'],
         ]]);
@@ -196,7 +245,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
     {
         $this->expectException(InvalidConfigurationException::class);
 
-        $this->load(['storage' => [
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => [
             'exclude' => ['invalid'],
         ]]);
     }
@@ -208,7 +257,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
     {
         $this->expectException(InvalidConfigurationException::class);
 
-        $this->load(['storage' => ['orm' => ['entity_class' => 'invalid']]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => 'invalid']]]);
     }
 
     /**
@@ -218,7 +267,7 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
     {
         $this->expectException(InvalidConfigurationException::class);
 
-        $this->load(['storage' => ['orm' => ['entity_class' => ProcessedMessage::class]]]);
+        $this->load(['snapshots' => ['enabled' => true, 'entity_class' => SnapshotBucket::class], 'storage' => ['orm' => ['entity_class' => ProcessedMessage::class]]]);
     }
 
     /**

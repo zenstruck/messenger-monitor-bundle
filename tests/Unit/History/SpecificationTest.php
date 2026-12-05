@@ -102,11 +102,11 @@ final class SpecificationTest extends TestCase
     /**
      * @test
      */
-    public function create_snapshot(): void
+    public function create_result_set(): void
     {
         $spec = Specification::new();
 
-        $this->assertSame($spec, $spec->snapshot($this->createMock(Storage::class))->specification());
+        $this->assertInstanceOf(\Zenstruck\Messenger\Monitor\History\ResultSet::class, $spec->results($this->createMock(Storage::class)));
     }
 
     /**

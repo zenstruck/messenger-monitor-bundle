@@ -1,5 +1,22 @@
 # Upgrade Guide
 
+## Unreleased
+
+* History now requires `snapshots.enabled: true`. For the Doctrine snapshot store, define an entity
+  extending `Snapshot\Storage\Bucket`, set `snapshots.entity_class`, then generate and run a Doctrine
+  migration before restarting workers. Custom `Snapshot\Store` services can be selected with
+  `snapshots.store` and need no Doctrine bucket. Existing history
+  is not backfilled; snapshot counts begin with attempts handled after the upgrade. History exclusions
+  and `DisableHistoryStamp` do not exclude attempts from processing snapshots.
+* Rename `DisableMonitoringStamp` to `DisableHistoryStamp` in message attributes and dispatch calls.
+  Its behavior is now explicitly limited to detailed history.
+* The dashboard and `messenger:monitor` command now read snapshots from their own store. Custom
+  history storage implementations no longer supply their processing metrics. Configure
+  `snapshots.enabled: true` to use snapshots without history.
+* `History\Snapshot` and `Specification::snapshot()` were removed. Use `Snapshot` for
+  processing metrics and `Specification::results()` for filtered history entries. The `history()`
+  methods on schedules and tasks now return `History\ResultSet`.
+
 ## 0.8.0
 
 * `ProcessedMessage` has three new nullable string columns: `message_id`, `correlation_id`, and

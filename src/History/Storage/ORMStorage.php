@@ -25,6 +25,8 @@ use Zenstruck\Messenger\Monitor\History\Model\Results;
 use Zenstruck\Messenger\Monitor\History\Specification;
 use Zenstruck\Messenger\Monitor\History\Storage;
 
+use function Symfony\Component\Clock\now;
+
 /**
  * @author Kevin Bond <kevinbond@gmail.com>
  *
@@ -110,7 +112,11 @@ final class ORMStorage implements Storage
             ->groupBy('m.type')
         ;
 
-        $totalSeconds = $specification->snapshot($this)->totalSeconds();
+        $bounds = $specification->toArray();
+        $from = $bounds['from'];
+        $to = $bounds['to'];
+        $from ??= $this->filter(Specification::new()->sortAscending())->first()?->finishedAt();
+        $totalSeconds = $from ? \max(1, \abs(($to ?? now())->getTimestamp() - $from->getTimestamp())) : 0;
 
         return (new EntityResult($qb))
             ->as(static fn(array $data) => new MessageTypeMetric(
