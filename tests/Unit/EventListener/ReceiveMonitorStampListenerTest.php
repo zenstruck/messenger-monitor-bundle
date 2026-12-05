@@ -22,8 +22,8 @@ use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
 use Symfony\Component\Scheduler\Trigger\TriggerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Zenstruck\Messenger\Monitor\EventListener\ReceiveMonitorStampListener;
+use Zenstruck\Messenger\Monitor\Stamp\DisableHistoryStamp;
 use Zenstruck\Messenger\Monitor\Stamp\DisableInputStoreStamp;
-use Zenstruck\Messenger\Monitor\Stamp\DisableMonitoringStamp;
 use Zenstruck\Messenger\Monitor\Stamp\EnableInputStoreStamp;
 use Zenstruck\Messenger\Monitor\Stamp\HandlerMetricsStamp;
 use Zenstruck\Messenger\Monitor\Stamp\InboxDeliveryStamp;
@@ -195,7 +195,7 @@ final class ReceiveMonitorStampListenerTest extends TestCase
     public function can_disable_monitoring_with_envelope_stamp(): void
     {
         $listener = new ReceiveMonitorStampListener([]);
-        $envelope = new Envelope(new \stdClass(), [new MonitorStamp(), new DisableMonitoringStamp()]);
+        $envelope = new Envelope(new \stdClass(), [new MonitorStamp(), new DisableHistoryStamp()]);
         $event = new WorkerMessageReceivedEvent($envelope, 'foo');
 
         $listener->__invoke($event);
@@ -253,7 +253,7 @@ final class ReceiveMonitorStampListenerTest extends TestCase
         $listener = new ReceiveMonitorStampListener([]);
         $envelope = new Envelope(new \stdClass(), [
             new MonitorStamp(),
-            new DisableMonitoringStamp(true),
+            new DisableHistoryStamp(true),
         ]);
         $event = new WorkerMessageReceivedEvent($envelope, 'foo');
 
@@ -292,7 +292,7 @@ final class ReceiveMonitorStampListenerTest extends TestCase
             new \stdClass(),
             [
                 new MonitorStamp(),
-                new DisableMonitoringStamp(true),
+                new DisableHistoryStamp(true),
                 new HandledStamp(EnabledMonitoringWithHandlerMessageHandler::class, 'result'),
             ],
         );
@@ -340,22 +340,22 @@ final class ReceiveMonitorStampListenerTest extends TestCase
     }
 }
 
-#[DisableMonitoringStamp]
+#[DisableHistoryStamp]
 class DisabledMonitoringMessage
 {
 }
 
-#[DisableMonitoringStamp(true)]
+#[DisableHistoryStamp(true)]
 class DisabledMonitoringWithoutHandlerMessage
 {
 }
 
-#[DisableMonitoringStamp(true)]
+#[DisableHistoryStamp(true)]
 class EnabledMonitoringWithHandlerMessage
 {
 }
 
-#[DisableMonitoringStamp]
+#[DisableHistoryStamp]
 interface DisableInterface
 {
 }

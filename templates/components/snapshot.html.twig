@@ -10,7 +10,7 @@
 
 <section class="card monitor-snapshot">
     <div class="card-header">
-        <h2 class="monitor-section-title">Processing snapshot</h2>
+        <h2 class="monitor-section-title">{{ title|default('Processing snapshot') }}</h2>
         {% if subtitle is defined %}
             <span class="monitor-meta">{{ subtitle }}</span>
         {% endif %}

@@ -13,7 +13,7 @@ namespace Zenstruck\Messenger\Monitor;
 
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 use Symfony\Contracts\Service\ServiceProviderInterface;
-use Zenstruck\Messenger\Monitor\History\Snapshot;
+use Zenstruck\Messenger\Monitor\History\ResultSet;
 use Zenstruck\Messenger\Monitor\History\Specification;
 use Zenstruck\Messenger\Monitor\History\Storage;
 use Zenstruck\Messenger\Monitor\Schedule\ScheduleInfo;
@@ -63,11 +63,11 @@ final class Schedules implements \IteratorAggregate, \Countable
     /**
      * @param Specification|Input|null $specification
      */
-    public function history(Specification|array|null $specification = null): Snapshot
+    public function history(Specification|array|null $specification = null): ResultSet
     {
         return Specification::create($specification)
             ->with('schedule')
-            ->snapshot($this->storage ?? throw new \LogicException('No history storage configured.'))
+            ->results($this->storage ?? throw new \LogicException('No history storage configured.'))
         ;
     }
 

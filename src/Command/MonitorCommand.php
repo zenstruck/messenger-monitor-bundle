@@ -21,9 +21,9 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Zenstruck\Messenger\Monitor\History\Period;
-use Zenstruck\Messenger\Monitor\History\Specification;
-use Zenstruck\Messenger\Monitor\History\Storage;
+use Zenstruck\Messenger\Monitor\Snapshot;
+use Zenstruck\Messenger\Monitor\Snapshot\Period;
+use Zenstruck\Messenger\Monitor\Snapshot\Store;
 use Zenstruck\Messenger\Monitor\Transport\TransportInfo;
 use Zenstruck\Messenger\Monitor\Transports;
 use Zenstruck\Messenger\Monitor\Worker\WorkerInfo;
@@ -38,14 +38,14 @@ final class MonitorCommand extends Command
     public function __construct(
         private Workers $workers,
         private Transports $transports,
-        private ?Storage $storage = null,
+        private ?Store $snapshots = null,
     ) {
         parent::__construct();
     }
 
     protected function configure(): void
     {
-        if (!$this->storage) {
+        if (!$this->snapshots) {
             return;
         }
 
@@ -81,7 +81,7 @@ final class MonitorCommand extends Command
         $this->renderTransportStatus($io);
         $io->writeln('');
 
-        if ($this->storage) {
+        if ($this->snapshots) {
             $this->renderSnapshot($io, $input);
             $io->writeln('');
         }
@@ -92,7 +92,7 @@ final class MonitorCommand extends Command
     private function renderSnapshot(SymfonyStyle $io, InputInterface $input): void
     {
         $period = Period::parseOrFail($input->getOption('period'));
-        $snapshot = Specification::create($period)->snapshot($this->storage); // @phpstan-ignore-line
+        $snapshot = Snapshot::forPeriod($this->snapshots, $period); // @phpstan-ignore-line
         $waitTime = $snapshot->averageWaitTime();
         $handlingTime = $snapshot->averageHandlingTime();
         $failRate = \round($snapshot->failRate() * 100);
@@ -104,7 +104,7 @@ final class MonitorCommand extends Command
 
         $io->createTable()
             ->setHorizontal()
-            ->setHeaderTitle('Historical Snapshot')
+            ->setHeaderTitle('Processing Snapshot')
             ->setHeaders([
                 'Period',
                 'Messages Processed',

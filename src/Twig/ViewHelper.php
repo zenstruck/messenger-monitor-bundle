@@ -19,6 +19,9 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Zenstruck\Bytes;
 use Zenstruck\Messenger\Monitor\History\Storage;
 use Zenstruck\Messenger\Monitor\Schedules;
+use Zenstruck\Messenger\Monitor\Snapshot;
+use Zenstruck\Messenger\Monitor\Snapshot\Period;
+use Zenstruck\Messenger\Monitor\Snapshot\Store as SnapshotStore;
 use Zenstruck\Messenger\Monitor\Transports;
 use Zenstruck\Messenger\Monitor\Workers;
 
@@ -37,12 +40,28 @@ final class ViewHelper
         public readonly ?Schedules $schedules,
         private readonly ?DateTimeFormatter $timeFormatter,
         private readonly ?CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly ?SnapshotStore $snapshotStore = null,
     ) {
     }
 
     public function storage(): Storage
     {
         return $this->storage ?? throw new \LogicException('Storage is not enabled.');
+    }
+
+    public function hasHistory(): bool
+    {
+        return null !== $this->storage;
+    }
+
+    public function hasSnapshots(): bool
+    {
+        return null !== $this->snapshotStore;
+    }
+
+    public function snapshot(Period $period): Snapshot
+    {
+        return Snapshot::forPeriod($this->snapshotStore ?? throw new \LogicException('Snapshots are not enabled.'), $period);
     }
 
     public function formatTime(\DateTimeInterface $from): string

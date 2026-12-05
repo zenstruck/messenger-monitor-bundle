@@ -91,7 +91,7 @@ final class ORMStorageTest extends KernelTestCase
     /**
      * @test
      */
-    public function snapshot_counts_both_statuses_and_averages_the_selected_status(): void
+    public function history_metrics_count_both_statuses_and_average_the_selected_status(): void
     {
         $dispatchedAt = self::mockTime()->now()->modify('-1 minute');
 
@@ -118,13 +118,13 @@ final class ORMStorageTest extends KernelTestCase
             [$specification->on('other')->failures(), [1, 0, 0, 0]],
             [$specification->on('empty'), [0, 0, 0, 0]],
         ] as [$filter, $expected]) {
-            $snapshot = $filter->snapshot($storage);
+            $metrics = $storage->metrics($filter);
 
             $this->assertSame($expected, [
-                $snapshot->successCount(),
-                $snapshot->failureCount(),
-                $snapshot->averageWaitTime(),
-                $snapshot->averageHandlingTime(),
+                $metrics['success_count'],
+                $metrics['failure_count'],
+                $metrics['average_wait_time'],
+                $metrics['average_handling_time'],
             ]);
         }
     }

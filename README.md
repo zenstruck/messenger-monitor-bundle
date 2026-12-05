@@ -16,6 +16,7 @@ If the packaged UI is not to your liking, you can easily build your own with the
 
 - [Installation](#installation)
 - [Console monitor](#messengermonitor-command)
+- [Snapshots](#snapshots)
 - [Storage and message history](#storage)
 - [User interface](#user-interface)
 - [Advanced usage](#advanced-usage)
@@ -38,29 +39,120 @@ return [
 ];
 ```
 
-Worker and transport monitoring work immediately. Configure [storage](#storage) for message
-history and the [user interface](#user-interface). See [UPGRADE.md](UPGRADE.md) when upgrading.
+Worker and transport monitoring work immediately. Configure [snapshots](#snapshots) for processing
+statistics and [history storage](#storage) for individual message details. The [user interface](#user-interface)
+shows the configured capabilities. See [UPGRADE.md](UPGRADE.md) when upgrading.
 
 ## `messenger:monitor` Command
 
 With zero configuration, you can run the `messenger:monitor` command to see information
-about your running workers and transports. If storage is configured, it displays a
-historical snapshot whose period can be customized with the `--period` option.
+about your running workers and transports. If snapshots are configured, it displays a
+processing snapshot whose period can be customized with the `--period` option.
 
 ```bash
 bin/console messenger:monitor
 bin/console messenger:monitor --no-interaction # print once instead of refreshing every second
-bin/console messenger:monitor --period in-last-week # requires storage
+bin/console messenger:monitor --period in-last-week # requires snapshots
 ```
 
-The default history period is `in-last-day`. Use `in-last-hour`, `in-last-day`, `in-last-week`,
+The default snapshot period is `in-last-day`. Use `in-last-hour`, `in-last-day`, `in-last-week`,
 `in-last-month`, `today`, `yesterday`, `last-week`, `last-month`, or `all`.
 Workers and the command must use the same [cache pool](#worker-cache).
+
+## Snapshots
+
+Snapshots aggregate completed worker attempts without saving individual message records. Every
+attempt is counted, including messages excluded from history with `DisableHistoryStamp` or
+`storage.exclude`. Synchronous handling outside a worker is not counted.
+
+For the Doctrine store, install Doctrine ORM and migration tools, then create an entity in your app:
+
+```bash
+composer require symfony/orm-pack
+```
+
+```php
+// src/Entity/SnapshotBucket.php
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+use Zenstruck\Messenger\Monitor\Snapshot\Storage\Bucket;
+
+#[ORM\Entity(readOnly: true)]
+#[ORM\Table(name: 'snapshot_buckets')]
+class SnapshotBucket extends Bucket
+{
+}
+```
+
+Enable snapshots with that entity:
+
+```yaml
+zenstruck_messenger_monitor:
+    snapshots:
+        enabled: true
+        entity_class: App\Entity\SnapshotBucket
+        # entity_manager: custom
+```
+
+Generate and run a Doctrine migration, then restart your workers:
+
+```bash
+bin/console doctrine:migrations:diff
+bin/console doctrine:migrations:migrate
+bin/console messenger:stop-workers
+```
+
+The mapped superclass supplies the bucket fields and composite key. Doctrine migrations create
+the table named by your entity. Every completed attempt makes an atomic database write. Attempts
+finishing in the same minute with the same message class and transport update the same bucket row;
+a new minute, class, or transport gets a new row. Counts and duration sums are aggregated in SQL.
+Period boundaries have one-minute precision. The table contains no message payload, handler
+result, exception text, or message ID.
+
+The composite primary key `(bucket_start, message_type, transport)` is enough for the
+dashboard and statistics queries, which filter by time. Start without secondary indexes;
+they add write and storage cost and do not reduce contention on a busy bucket row. If
+custom queries filter heavily by message class or transport across long periods, inspect
+their query plans before adding an index for that filter.
+
+To use another backend, implement `Snapshot\Store` as an app service and set `snapshots.store`
+to its service ID. No Doctrine entity or migration is required for that configuration:
+
+```yaml
+zenstruck_messenger_monitor:
+    snapshots:
+        enabled: true
+        store: app.snapshot_store
+```
+
+History requires snapshots to be enabled. The two stores write and query independently,
+so excluding or purging history does not change snapshot totals. Existing history
+rows are not backfilled into snapshots.
+
+Autowire `Zenstruck\Messenger\Monitor\Snapshot\Store` and create a snapshot for a period:
+
+```php
+use Zenstruck\Messenger\Monitor\Snapshot;
+use Zenstruck\Messenger\Monitor\Snapshot\Period;
+use Zenstruck\Messenger\Monitor\Snapshot\Store;
+
+/** @var Store $store */
+$snapshot = Snapshot::forPeriod($store, Period::IN_LAST_DAY);
+$total = $snapshot->totalCount();
+$failed = $snapshot->failureCount();
+$averageHandlingMilliseconds = $snapshot->averageHandlingTime();
+$perType = $snapshot->perMessageTypeMetrics();
+```
+
+Snapshots support totals and per-message-type statistics. Search, tags, individual attempts,
+and message details belong to history.
 
 ## Storage
 
 > [!NOTE]
-> The [User Interface](#user-interface) and [History](#history) require storage.
+> History storage is optional for the UI. Snapshots use their own aggregate table.
 > Doctrine ORM is the supported storage engine.
 
 ### Configuration
@@ -104,6 +196,9 @@ Configure your database connection before continuing.
     # config/packages/zenstruck_messenger_monitor.yaml
 
     zenstruck_messenger_monitor:
+        snapshots:
+            enabled: true
+            entity_class: App\Entity\SnapshotBucket
         storage:
             orm:
                 entity_class: App\Entity\ProcessedMessage
@@ -133,7 +228,7 @@ Configure your database connection before continuing.
     yourself if you run workers manually.
 
 > [!TIP]
-> For large message histories, index `finished_at` for pagination and time-based snapshots.
+> For large message histories, index `finished_at` for pagination and time-based history queries.
 > Index `run_id` to speed up retry lookups on the message details page. Add the relevant
 > attributes to your `ProcessedMessage` entity, then generate and run a migration.
 >
@@ -160,33 +255,34 @@ its handler outcome.
 > Messages sent through Symfony 8.2's [`messenger.transport.interop_serializer`](https://symfony.com/doc/8.2/messenger.html#exchanging-messages-with-other-applications) are not recorded in history by default because it strips `MonitorStamp` on the initial send.
 > The bundle does not currently provide a [stamp header mapper](https://symfony.com/doc/8.2/messenger.html#sharing-stamps-with-other-applications) to preserve monitoring metadata.
 
-#### Disable Monitoring
+#### Exclude Messages from History
 
-You may want to disable monitoring for certain messages. There are several ways to do this:
+You may want to omit detailed history for high-volume messages. These messages still count in
+[snapshots](#snapshots). There are several ways to exclude them from history:
 
-1. When dispatching the message, add the `DisableMonitoringStamp`:
+1. When dispatching the message, add the `DisableHistoryStamp`:
     ```php
-    use Zenstruck\Messenger\Monitor\Stamp\DisableMonitoringStamp;
+    use Zenstruck\Messenger\Monitor\Stamp\DisableHistoryStamp;
 
     /** @var \Symfony\Component\Messenger\MessageBusInterface $bus */
 
-    $bus->dispatch(new MyMessage(), [new DisableMonitoringStamp()]);
+    $bus->dispatch(new MyMessage(), [new DisableHistoryStamp()]);
     ```
-2. Add the `DisableMonitoringStamp` as a class attribute to your message (or parent class/interface):
+2. Add the `DisableHistoryStamp` as a class attribute to your message (or parent class/interface):
     ```php
-    use Zenstruck\Messenger\Monitor\Stamp\DisableMonitoringStamp;
+    use Zenstruck\Messenger\Monitor\Stamp\DisableHistoryStamp;
 
-    #[DisableMonitoringStamp]
+    #[DisableHistoryStamp]
     class MyMessage
     {
     }
     ```
-    You may want to disable monitoring for messages that are dispatched without any handler.
-    You can do this by using the `DisableMonitoringStamp` with optional constructor argument `true`:
+    You may want to exclude messages that are dispatched without any handler.
+    You can do this by using the `DisableHistoryStamp` with optional constructor argument `true`:
     ```php
-    use Zenstruck\Messenger\Monitor\Stamp\DisableMonitoringStamp;
+    use Zenstruck\Messenger\Monitor\Stamp\DisableHistoryStamp;
 
-    #[DisableMonitoringStamp(onlyWhenNoHandler: true)]
+    #[DisableHistoryStamp(onlyWhenNoHandler: true)]
     class MyMessage
     {
     }
@@ -420,8 +516,9 @@ final class MessengerMonitorController extends BaseMessengerMonitorController
 
 You can now access the dashboard at: `/admin/messenger` or with the route `zenstruck_messenger_monitor_dashboard`.
 
-The UI includes a dashboard, searchable history, per-message statistics, transport queues,
-message details, and schedules when `symfony/scheduler` is installed. Queue counts require a
+The UI always includes a dashboard, transport queues, and schedules when `symfony/scheduler` is
+installed. Snapshots add processing totals and per-message statistics. History adds recent messages,
+searchable history, and message details. Queue counts require a
 transport implementing `MessageCountAwareInterface`; browsing, retrying, and removing messages
 require `ListableReceiverInterface`.
 
@@ -662,7 +759,7 @@ foreach ($schedule as $task) {
 
 Use `names()` to list schedule names, iterate the service for `ScheduleInfo` objects, or
 `count()` it. Calling `get()` without a name selects the first registered schedule.
-`history($specification = null)` returns a [snapshot](#snapshot) across all scheduled tasks.
+`history($specification = null)` returns a [history result set](#history-result-sets) across all scheduled tasks.
 
 #### `ScheduleInfo`
 
@@ -674,7 +771,7 @@ the underlying Symfony `Schedule`.
 whether workers are consuming it. Upcoming run dates describe the schedule; a worker must
 be consuming the scheduler transport for tasks to execute.
 
-`history($specification = null)` returns a snapshot restricted to this schedule's tasks.
+`history($specification = null)` returns a history result set restricted to this schedule's tasks.
 Pass a `Specification` or an array of filters to narrow the history further.
 
 #### `TaskInfo`
@@ -683,7 +780,7 @@ Pass a `Specification` or an array of filters to narrow the history further.
 returns the underlying `RecurringMessage`. Use `messages()` for an array of `MessageInfo`
 objects and `trigger()` for its `TriggerInfo`.
 
-`history($specification = null)` returns a snapshot restricted to this task's schedule tag.
+`history($specification = null)` returns a history result set restricted to this task's schedule tag.
 Pass a `Specification` or an array of filters, for example `['period' => 'in-last-week']`.
 With no filters it includes all retained attempts. Automatically assigned task tags have the
 form `schedule:<schedule-name>:<task-id>`; manually triggered UI runs also carry `manual`.
@@ -740,6 +837,10 @@ foreach ($page as $message) {
 `paginate()`. Doctrine applies limits and pagination in the database.
 `find($id)` returns a `ProcessedMessage` or `null`.
 
+The unfiltered history page shows a processing summary computed from recorded history rows.
+It can differ from the dashboard snapshot when some message types are excluded from history
+or older history has been purged.
+
 `delete($id)` removes one history entry. `purge($specification)` removes matching history
 entries and returns the number deleted. Neither operation changes queued messages.
 
@@ -782,44 +883,12 @@ Other fluent filters are `to($date)`, `for($messageClass)`, `successes()`, `sort
 and `sortDescending()`. `with()` and `without()` each accept multiple tags and replace their
 previous tag list. Use `toArray()` to inspect the resulting filters.
 
-#### `Snapshot`
+#### History result sets
 
-Create a `Zenstruck\Messenger\Monitor\History\Snapshot` from a specification and storage:
-
-```php
-use Zenstruck\Messenger\Monitor\History\Period;
-use Zenstruck\Messenger\Monitor\History\Specification;
-use Zenstruck\Messenger\Monitor\History\Storage;
-
-/** @var Storage $storage */
-$specification = Specification::create(Period::IN_LAST_DAY);
-$snapshot = $specification->snapshot($storage);
-
-$total = $snapshot->totalCount();
-$failed = $snapshot->failureCount();
-$failurePercentage = $snapshot->failRate() * 100;
-$averageHandlingMilliseconds = $snapshot->averageHandlingTime();
-$messagesPerHour = $snapshot->handledPerHour();
-```
-
-| Method | Value |
-| --- | --- |
-| `totalCount()`, `successCount()`, `failureCount()` | Attempt counts, including retries as separate attempts |
-| `failRate()` | Failed attempts divided by total attempts, from 0 to 1 |
-| `averageWaitTime()`, `averageHandlingTime()`, `averageProcessingTime()` | Average durations in milliseconds |
-| `handledPerMinute()`, `handledPerHour()`, `handledPerDay()` | Average throughput over the specification's time range |
-| `messages()` | Matching history collection |
-| `perMessageTypeMetrics()` | Collection of metrics grouped by message class |
-
-Counts include both statuses even when the specification filters by status. That status
-filter applies to `messages()` and the average durations. Empty counts, failure rates, and
-average durations are zero. With no `from` date, throughput uses the oldest retained history
-entry as its starting point. Prefer an explicit period for reporting.
-
-Snapshot counts and averages are loaded once per instance. Create a new snapshot for fresh
-metrics. Per-message-type metrics expose `type()`, total and failure counts, average durations,
-failure rate, and throughput. They ignore the specification's message-type filter so you can
-compare classes; the other filters still apply.
+`$specification->results($storage)` returns a `History\ResultSet`. Its `messages()` method
+returns the matching history collection; `totalCount()` and `failureCount()` count matching
+recorded attempts. These counts can differ from [snapshots](#snapshots) when history is selective
+or has been purged.
 
 #### `ProcessedMessage` and handler results
 
@@ -877,6 +946,14 @@ and their defaults:
 
 ```yaml
 zenstruck_messenger_monitor:
+    snapshots:
+        # Required when history storage is configured.
+        enabled: false
+        # "doctrine" or a service ID implementing Snapshot\Store.
+        store: doctrine
+        # Required for the Doctrine store: an entity extending Snapshot\Storage\Bucket.
+        # entity_class: App\Entity\SnapshotBucket
+        entity_manager: default
     storage:
 
         # Whether to add a MonitorStamp when dispatching messages to a transport.
@@ -885,7 +962,7 @@ zenstruck_messenger_monitor:
         # Whether to store message input in history by default.
         store_input:          false
 
-        # Message classes to disable monitoring for (can be abstract/interface)
+        # Message classes to exclude from history (can be abstract/interface)
         exclude:              []
         orm:
 

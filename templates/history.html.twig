@@ -151,9 +151,21 @@
     </div>
 
     <div class="monitor-dashboard">
-        {{ include('@ZenstruckMessengerMonitor/components/snapshot.html.twig', {subtitle: period.humanize}) }}
+        {% if not active_filters and search is empty %}
+            {{ include('@ZenstruckMessengerMonitor/components/snapshot.html.twig', {snapshot: history_summary, title: 'Recorded history snapshot', subtitle: period.humanize}) }}
+        {% else %}
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="monitor-section-title">Recorded history</h2>
+                    <span class="monitor-meta">{{ period.humanize }}</span>
+                </div>
+                <div class="card-body">
+                    {{ results.totalCount|number_format }} recorded attempts, {{ results.failureCount|number_format }} failed.
+                </div>
+            </section>
+        {% endif %}
 
-        {% set paginator = snapshot.messages.paginate(app.request.query.getInt('page', 1), 10).strict %}
+        {% set paginator = results.messages.paginate(app.request.query.getInt('page', 1), 10).strict %}
         {% embed '@ZenstruckMessengerMonitor/components/messages.html.twig' with {messages: paginator} %}
             {% block card_header %}
                 <h2 class="monitor-section-title">Messages</h2>

@@ -14,7 +14,7 @@ namespace Zenstruck\Messenger\Monitor\Tests\Unit\Stamp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
 use Zenstruck\Messenger\Monitor\Stamp\AttributeStamp;
-use Zenstruck\Messenger\Monitor\Stamp\DisableMonitoringStamp;
+use Zenstruck\Messenger\Monitor\Stamp\DisableHistoryStamp;
 use Zenstruck\Messenger\Monitor\Stamp\TagStamp;
 
 final class AttributeStampTest extends TestCase
@@ -22,10 +22,10 @@ final class AttributeStampTest extends TestCase
     /** @test */
     public function envelope_stamps_take_precedence_after_attributes_have_been_cached(): void
     {
-        $message = new #[TagStamp('attribute')] #[DisableMonitoringStamp] class {};
+        $message = new #[TagStamp('attribute')] #[DisableHistoryStamp] class {};
         $envelope = new Envelope($message);
         $this->assertSame('attribute', TagStamp::firstFrom($envelope)->value);
-        $this->assertNotNull(DisableMonitoringStamp::firstFrom($envelope));
+        $this->assertNotNull(DisableHistoryStamp::firstFrom($envelope));
 
         $first = new TagStamp('first');
         $envelope = $envelope->with($first, new TagStamp('second'));

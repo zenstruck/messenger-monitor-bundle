@@ -31,7 +31,9 @@ use Symfony\Component\Scheduler\Trigger\TriggerInterface;
 use Zenstruck\Messenger\Monitor\History\Model\Flow;
 use Zenstruck\Messenger\Monitor\History\Period;
 use Zenstruck\Messenger\Monitor\History\Specification;
+use Zenstruck\Messenger\Monitor\History\Summary;
 use Zenstruck\Messenger\Monitor\Schedules;
+use Zenstruck\Messenger\Monitor\Snapshot\Period as SnapshotPeriod;
 use Zenstruck\Messenger\Monitor\Stamp\TagStamp;
 use Zenstruck\Messenger\Monitor\Twig\ViewHelper;
 
@@ -45,8 +47,8 @@ abstract class MessengerMonitorController extends AbstractController
     {
         return $this->render('@ZenstruckMessengerMonitor/dashboard.html.twig', [
             'helper' => $helper,
-            'snapshot' => Specification::create(Period::IN_LAST_DAY)->snapshot($helper->storage()),
-            'messages' => Specification::new()->snapshot($helper->storage())->messages(),
+            'snapshot' => $helper->hasSnapshots() ? $helper->snapshot(SnapshotPeriod::IN_LAST_DAY) : null,
+            'messages' => $helper->hasHistory() ? $helper->storage()->filter(Specification::new()) : [],
         ]);
     }
 
@@ -55,22 +57,16 @@ abstract class MessengerMonitorController extends AbstractController
         Request $request,
         ViewHelper $helper,
     ): Response {
-        $period = Period::parse($request->query->getString('period'));
-        $specification = Specification::create([
-            'period' => $period,
-        ]);
-        $storage = $helper->storage();
+        if (!$helper->hasSnapshots()) {
+            throw $this->createNotFoundException('Snapshots are not enabled.');
+        }
 
-        // Twig's empty-state check would count a lazy Doctrine result in SQL.
-        $metrics = $specification
-            ->snapshot($storage)
-            ->perMessageTypeMetrics()
-            ->eager()
-        ;
+        $period = SnapshotPeriod::parse($request->query->getString('period'));
+        $metrics = $helper->snapshot($period)->perMessageTypeMetrics();
 
         return $this->render('@ZenstruckMessengerMonitor/statistics.html.twig', [
             'helper' => $helper,
-            'periods' => [...Period::inLastCases(), ...Period::absoluteCases()],
+            'periods' => [...SnapshotPeriod::inLastCases(), ...SnapshotPeriod::absoluteCases()],
             'period' => $period,
             'metrics' => $metrics,
         ]);
@@ -81,6 +77,10 @@ abstract class MessengerMonitorController extends AbstractController
         Request $request,
         ViewHelper $helper,
     ): Response {
+        if (!$helper->hasHistory()) {
+            throw $this->createNotFoundException('History is not enabled.');
+        }
+
         $tags = [$request->query->get('tag')];
         $notTags = [];
         $period = Period::parse($request->query->getString('period'));
@@ -105,7 +105,8 @@ abstract class MessengerMonitorController extends AbstractController
             'helper' => $helper,
             'periods' => [...Period::inLastCases(), ...Period::absoluteCases()],
             'period' => $period,
-            'snapshot' => $specification->snapshot($helper->storage()),
+            'results' => $specification->results($helper->storage()),
+            'history_summary' => new Summary($helper->storage(), $specification),
             'filters' => $specification->filters($helper->storage()),
         ]);
     }
@@ -113,6 +114,10 @@ abstract class MessengerMonitorController extends AbstractController
     #[Route('/history/{id}', name: 'zenstruck_messenger_monitor_detail')]
     public function detail(string $id, ViewHelper $helper): Response
     {
+        if (!$helper->hasHistory()) {
+            throw $this->createNotFoundException('History is not enabled.');
+        }
+
         $storage = $helper->storage();
 
         if (!$message = $storage->find($id)) {
@@ -215,7 +220,6 @@ abstract class MessengerMonitorController extends AbstractController
     #[Route('/schedule/{name}', name: 'zenstruck_messenger_monitor_schedule', defaults: ['name' => null])]
     public function schedules(
         ViewHelper $helper,
-
         ?string $name = null,
     ): Response {
         if (!$helper->schedules) {
@@ -304,6 +308,7 @@ abstract class MessengerMonitorController extends AbstractController
     ): Response {
         return $this->render('@ZenstruckMessengerMonitor/components/transports.html.twig', [
             'transports' => $helper->transports,
+            'helper' => $helper,
         ]);
     }
 
@@ -311,9 +316,13 @@ abstract class MessengerMonitorController extends AbstractController
     public function snapshotWidget(
         ViewHelper $helper,
     ): Response {
+        if (!$helper->hasSnapshots()) {
+            throw $this->createNotFoundException('Snapshots are not enabled.');
+        }
+
         return $this->render('@ZenstruckMessengerMonitor/components/snapshot.html.twig', [
             'helper' => $helper,
-            'snapshot' => Specification::create(Period::IN_LAST_DAY)->snapshot($helper->storage()),
+            'snapshot' => $helper->snapshot(SnapshotPeriod::IN_LAST_DAY),
             'subtitle' => 'Last 24 Hours',
         ]);
     }
@@ -322,8 +331,12 @@ abstract class MessengerMonitorController extends AbstractController
     public function recentMessagesWidget(
         ViewHelper $helper,
     ): Response {
+        if (!$helper->hasHistory()) {
+            throw $this->createNotFoundException('History is not enabled.');
+        }
+
         return $this->render('@ZenstruckMessengerMonitor/components/recent_messages.html.twig', [
-            'messages' => Specification::new()->snapshot($helper->storage())->messages(),
+            'messages' => $helper->storage()->filter(Specification::new()),
             'helper' => $helper,
         ]);
     }
