@@ -23,7 +23,7 @@
                     <tr{% if current %} class="table-active" aria-current="true"{% endif %}>
                         <td class="text-center text-body-secondary">{{ loop.index }}</td>
                         <td>
-                            <div style="padding-inline-start: {{ min(row.depth, 8) * 16 }}px">
+                            <div class="monitor-flow-depth-{{ min(row.depth, 8) }}">
                                 {% if row.depth %}<span class="text-body-secondary" aria-label="Branch">&#8627;</span>{% endif %}
                                 {% if current %}
                                     <strong title="{{ node.type }}">{{ node.type.shortName }}</strong>

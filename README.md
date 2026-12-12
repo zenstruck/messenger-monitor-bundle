@@ -492,7 +492,13 @@ friendlier times and durations in the UI. Install `lorisleiva/cron-translator`
 (`composer require lorisleiva/cron-translator`) to display friendlier cron expressions
 for your scheduled tasks.
 
-The default layout loads its CSS and JavaScript from jsDelivr, with no asset build required.
+The default layout loads its CSS and JavaScript from this bundle. After installing or updating the bundle, publish the files to your app's public directory:
+
+```bash
+php bin/console assets:install public
+```
+
+The published files are ready to use without Node.js in the host app. When developing the bundle's assets, run `npm ci && npm run build`, then publish them again in the host app.
 Live widgets refresh every five seconds while the tab is visible and have pause/resume controls.
 
 ### Customizing templates

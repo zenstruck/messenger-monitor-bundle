@@ -1,0 +1,16 @@
+{
+    "name": "zenstruck-messenger-monitor-assets",
+    "private": true,
+    "scripts": {
+        "build": "node assets/build.mjs"
+    },
+    "dependencies": {
+        "@hotwired/stimulus": "3.2.2",
+        "@popperjs/core": "2.11.8",
+        "bootstrap": "5.3.1",
+        "idiomorph": "0.3.0"
+    },
+    "devDependencies": {
+        "esbuild": "0.25.12"
+    }
+}
