@@ -30,7 +30,7 @@ use Zenstruck\Collection\ArrayCollection;
  */
 final class ResultNormalizer
 {
-    public function __construct(private string $projectDir, private bool $storeDetails = true)
+    public function __construct(private string $projectDir, private bool $storeSmtpDebug = false, private bool $storeDetails = true)
     {
     }
 
@@ -155,7 +155,11 @@ final class ResultNormalizer
         if ($this->storeDetails) {
             $headers = $original->getHeaders()->all();
             $headers = $headers instanceof \Traversable ? \iterator_to_array($headers) : $headers;
+            unset($headers['bcc']);
             $result['headers'] = \array_map(static fn(HeaderInterface $header) => $header->getBodyAsString(), $headers);
+        }
+
+        if ($this->storeDetails && $this->storeSmtpDebug) {
             $result['debug'] = $message->getDebug();
         }
 

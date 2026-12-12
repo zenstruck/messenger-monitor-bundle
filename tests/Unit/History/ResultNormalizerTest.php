@@ -49,22 +49,41 @@ final class ResultNormalizerTest extends TestCase
     }
 
     /** @test */
-    public function email_details_are_stored_by_default(): void
+    public function email_debug_is_omitted_by_default(): void
     {
         $message = $this->sentEmailWithDebug();
         $result = (new ResultNormalizer(__DIR__))->normalize($message);
 
         $this->assertSame($message->getMessageId(), $result['id']);
         $this->assertArrayHasKey('headers', $result);
-        $this->assertArrayHasKey('bcc', $result['headers']);
+        $this->assertArrayNotHasKey('bcc', $result['headers']);
+        $this->assertArrayNotHasKey('debug', $result);
+    }
+
+    /** @test */
+    public function email_debug_can_be_stored_explicitly(): void
+    {
+        $message = $this->sentEmailWithDebug();
+        $result = (new ResultNormalizer(__DIR__, true))->normalize($message);
+
+        $this->assertArrayNotHasKey('bcc', $result['headers']);
         $this->assertSame($message->getDebug(), $result['debug']);
     }
 
     /** @test */
-    public function email_details_can_be_omitted(): void
+    public function email_headers_can_be_omitted(): void
     {
         $message = $this->sentEmailWithDebug();
-        $result = (new ResultNormalizer(__DIR__, false))->normalize($message);
+        $result = (new ResultNormalizer(__DIR__, false, false))->normalize($message);
+
+        $this->assertSame(['id' => $message->getMessageId()], $result);
+    }
+
+    /** @test */
+    public function omitting_email_details_also_omits_smtp_debug(): void
+    {
+        $message = $this->sentEmailWithDebug();
+        $result = (new ResultNormalizer(__DIR__, true, false))->normalize($message);
 
         $this->assertSame(['id' => $message->getMessageId()], $result);
     }

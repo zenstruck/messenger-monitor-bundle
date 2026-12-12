@@ -50,6 +50,14 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
                                     ->info('Whether to store email recipients in descriptions and email headers in handler results.')
                                     ->defaultTrue()
                                 ->end()
+                                ->booleanNode('store_smtp_debug')
+                                    ->info('Whether to store the SMTP debug transcript in email handler results.')
+                                    ->defaultFalse()
+                                ->end()
+                            ->end()
+                            ->validate()
+                                ->ifTrue(static fn(array $email) => !$email['store_details'] && $email['store_smtp_debug'])
+                                ->thenInvalid('storage.email.store_smtp_debug requires storage.email.store_details to be enabled.')
                             ->end()
                         ->end()
                         ->arrayNode('exclude')
@@ -136,7 +144,8 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
                 ->setArgument(2, $mergedConfig['storage']['store_input'])
             ;
             $container->getDefinition('.zenstruck_messenger_monitor.history.result_normalizer')
-                ->setArgument(1, $mergedConfig['storage']['email']['store_details'])
+                ->setArgument(1, $mergedConfig['storage']['email']['store_smtp_debug'])
+                ->setArgument(2, $mergedConfig['storage']['email']['store_details'])
             ;
 
             if (!$mergedConfig['storage']['auto_stamp']) {
