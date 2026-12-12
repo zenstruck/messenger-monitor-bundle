@@ -24,6 +24,10 @@ use Zenstruck\Messenger\Monitor\Stamp\TagStamp;
  */
 final class AutoStampEmailListener
 {
+    public function __construct(private bool $storeDetails = true)
+    {
+    }
+
     public function __invoke(MessageEvent $event): void
     {
         if (!$event->isQueued()) {
@@ -48,7 +52,7 @@ final class AutoStampEmailListener
 
         $description = $subject;
 
-        if (1 === \count($to = $message->getTo())) {
+        if ($this->storeDetails && 1 === \count($to = $message->getTo())) {
             $description = \sprintf('"%s" to "%s"', $description, $to[0]->toString());
         }
 

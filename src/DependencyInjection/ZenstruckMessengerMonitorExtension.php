@@ -43,6 +43,15 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
                             ->info('Whether to store message input in history by default.')
                             ->defaultFalse()
                         ->end()
+                        ->arrayNode('email')
+                            ->addDefaultsIfNotSet()
+                            ->children()
+                                ->booleanNode('store_details')
+                                    ->info('Whether to store email recipients in descriptions and email headers in handler results.')
+                                    ->defaultTrue()
+                                ->end()
+                            ->end()
+                        ->end()
                         ->arrayNode('exclude')
                             ->info('Message classes to disable monitoring for (can be abstract/interface)')
                             ->scalarPrototype()
@@ -108,6 +117,9 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
 
         if (\class_exists(MessageEvent::class)) {
             $loader->load('mailer.php');
+            $container->getDefinition('.zenstruck_messenger_monitor.event_listener.auto_stamp_emails')
+                ->setArgument(0, $mergedConfig['storage']['email']['store_details'] ?? true)
+            ;
         }
 
         if ($entity = $mergedConfig['storage']['orm']['entity_class'] ?? null) {
@@ -122,6 +134,9 @@ final class ZenstruckMessengerMonitorExtension extends ConfigurableExtension imp
             $container->getDefinition('.zenstruck_messenger_monitor.listener.receive_monitor_stamp')
                 ->setArgument(0, $mergedConfig['storage']['exclude'])
                 ->setArgument(2, $mergedConfig['storage']['store_input'])
+            ;
+            $container->getDefinition('.zenstruck_messenger_monitor.history.result_normalizer')
+                ->setArgument(1, $mergedConfig['storage']['email']['store_details'])
             ;
 
             if (!$mergedConfig['storage']['auto_stamp']) {
