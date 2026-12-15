@@ -1,3 +1,5 @@
+@import "bootstrap/dist/css/bootstrap.min.css";
+
 :root {
     --monitor-ink: #eaf2ff;
     --monitor-muted: #a9b9d3;
@@ -930,6 +932,26 @@ abbr[title] {
 .toast-container {
     z-index: 1090;
 }
+
+.monitor-detail-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.monitor-detail-value {
+    white-space: pre;
+    max-height: 340px;
+    overflow: auto;
+}
+
+.monitor-flow-depth-1 { padding-inline-start: 16px; }
+.monitor-flow-depth-2 { padding-inline-start: 32px; }
+.monitor-flow-depth-3 { padding-inline-start: 48px; }
+.monitor-flow-depth-4 { padding-inline-start: 64px; }
+.monitor-flow-depth-5 { padding-inline-start: 80px; }
+.monitor-flow-depth-6 { padding-inline-start: 96px; }
+.monitor-flow-depth-7 { padding-inline-start: 112px; }
+.monitor-flow-depth-8 { padding-inline-start: 128px; }
 
 @media (max-width: 767.98px) {
     .monitor-workspace {

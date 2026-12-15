@@ -1,6 +1,7 @@
 /composer.lock
 /phpunit.xml
 /vendor/
+/node_modules/
 /build/
 /var/
 /.php-cs-fixer.cache

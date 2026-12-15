@@ -5,6 +5,8 @@
 * SMTP debug is no longer stored in new email handler results by default. Set
   `storage.email.store_smtp_debug: true` to retain it. The `Bcc` header is no longer stored
   in email headers. Existing history entries are unchanged until purged.
+* The UI now serves its CSS and JavaScript from the bundle. Run `php bin/console assets:install public` after updating. If you overrode `styles.css.twig`, move your changes into your own stylesheet and include it through the layout's `stylesheets` block.
+* The default layout no longer loads htmx. Include it in your own assets if your template overrides use it.
 
 ## 0.8.0
 
