@@ -89,6 +89,44 @@ final class ZenstruckMessengerMonitorExtensionTest extends AbstractExtensionTest
         $this->assertContainerBuilderHasService('.zenstruck_messenger_monitor.listener.receive_monitor_stamp', ReceiveMonitorStampListener::class);
         $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.listener.receive_monitor_stamp', 0, []);
         $this->assertContainerBuilderHasService('.zenstruck_messenger_monitor.listener.handle_monitor_stamp', HandleMonitorStampListener::class);
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.history.result_normalizer', 1, false);
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.history.result_normalizer', 2, true);
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.event_listener.auto_stamp_emails', 0, true);
+    }
+
+    /** @test */
+    public function orm_config_can_omit_email_details(): void
+    {
+        $this->load(['storage' => [
+            'orm' => ['entity_class' => ProcessedMessageImpl::class],
+            'email' => ['store_details' => false],
+        ]]);
+
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.history.result_normalizer', 2, false);
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.event_listener.auto_stamp_emails', 0, false);
+    }
+
+    /** @test */
+    public function smtp_debug_requires_email_details(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('storage.email.store_smtp_debug requires storage.email.store_details');
+
+        $this->load(['storage' => [
+            'orm' => ['entity_class' => ProcessedMessageImpl::class],
+            'email' => ['store_details' => false, 'store_smtp_debug' => true],
+        ]]);
+    }
+
+    /** @test */
+    public function orm_config_can_store_smtp_debug(): void
+    {
+        $this->load(['storage' => [
+            'orm' => ['entity_class' => ProcessedMessageImpl::class],
+            'email' => ['store_smtp_debug' => true],
+        ]]);
+
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument('.zenstruck_messenger_monitor.history.result_normalizer', 1, true);
     }
 
     /**

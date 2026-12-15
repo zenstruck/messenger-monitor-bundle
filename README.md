@@ -264,9 +264,30 @@ use Zenstruck\Messenger\Monitor\Stamp\DescriptionStamp;
 $bus->dispatch(new MyMessage(), [new DescriptionStamp('some custom description')]);
 ```
 
+#### Email History
+
 When Symfony Mailer queues an `Email`, the bundle automatically uses its subject as the
 description and includes the recipient when there is exactly one. A Mailer `TagHeader`
 (`X-Tag`) is also copied to the message's monitoring tags.
+
+By default, the handler result stores the email's message ID and headers, excluding `Bcc`.
+Set `storage.email.store_details: false` to keep only the subject in the automatic description
+and the message ID in the handler result:
+
+```yaml
+zenstruck_messenger_monitor:
+    storage:
+        email:
+            store_details: false
+```
+
+`store_details` defaults to `true`. It is separate from `storage.store_input`, which controls
+serialized message input. The subject can also contain personal data.
+
+SMTP debug is omitted by default. Set `storage.email.store_smtp_debug: true` to retain it for
+troubleshooting; this requires `store_details: true`. The transcript can contain every SMTP
+recipient, including Bcc, and server details. These settings affect new history entries only;
+previously stored details remain until their entries are purged.
 
 #### Message Flows
 
@@ -884,6 +905,13 @@ zenstruck_messenger_monitor:
 
         # Whether to store message input in history by default.
         store_input:          false
+
+        email:
+            # Include the recipient in the description and email headers in handler results.
+            store_details:    true
+            # SMTP debug includes recipients (including Bcc) and server details. Store only when needed.
+            # Requires store_details: true.
+            store_smtp_debug: false
 
         # Message classes to disable monitoring for (can be abstract/interface)
         exclude:              []

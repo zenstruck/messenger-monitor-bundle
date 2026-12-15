@@ -36,7 +36,7 @@ return static function (ContainerConfigurator $container): void {
             ->alias(Storage::class, 'zenstruck_messenger_monitor.history.storage')
 
         ->set('.zenstruck_messenger_monitor.history.result_normalizer', ResultNormalizer::class)
-            ->args([param('kernel.project_dir')])
+            ->args([param('kernel.project_dir'), abstract_arg('store_smtp_debug'), abstract_arg('store_details')])
 
         ->set('.zenstruck_messenger_monitor.listener.add_monitor_stamp', AddMonitorStampListener::class)
             ->tag('kernel.event_listener', ['method' => '__invoke', 'event' => SendMessageToTransportsEvent::class])

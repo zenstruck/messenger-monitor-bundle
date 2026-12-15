@@ -1,5 +1,11 @@
 # Upgrade Guide
 
+## 0.9.0
+
+* SMTP debug is no longer stored in new email handler results by default. Set
+  `storage.email.store_smtp_debug: true` to retain it. The `Bcc` header is no longer stored
+  in email headers. Existing history entries are unchanged until purged.
+
 ## 0.8.0
 
 * `ProcessedMessage` has three new nullable string columns: `message_id`, `correlation_id`, and

@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Exception\RunCommandFailedException;
 use Symfony\Component\Console\Messenger\RunCommandContext;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Process\Exception\RunProcessFailedException;
 use Symfony\Component\Process\Messenger\RunProcessMessage;
 use Symfony\Component\Process\Messenger\RunProcessMessageHandler;
@@ -43,6 +46,46 @@ final class ResultNormalizerTest extends TestCase
         $this->assertSame(['foo' => 'bar'], $normalizer->normalize(['foo' => 'bar']));
         $this->assertSame(['class' => 'stdClass'], $normalizer->normalize(new \stdClass()));
         $this->assertSame(['class' => Tags::class, 'data' => 'foo,bar'], $normalizer->normalize(new Tags('foo, bar')));
+    }
+
+    /** @test */
+    public function email_debug_is_omitted_by_default(): void
+    {
+        $message = $this->sentEmailWithDebug();
+        $result = (new ResultNormalizer(__DIR__))->normalize($message);
+
+        $this->assertSame($message->getMessageId(), $result['id']);
+        $this->assertArrayHasKey('headers', $result);
+        $this->assertArrayNotHasKey('bcc', $result['headers']);
+        $this->assertArrayNotHasKey('debug', $result);
+    }
+
+    /** @test */
+    public function email_debug_can_be_stored_explicitly(): void
+    {
+        $message = $this->sentEmailWithDebug();
+        $result = (new ResultNormalizer(__DIR__, true))->normalize($message);
+
+        $this->assertArrayNotHasKey('bcc', $result['headers']);
+        $this->assertSame($message->getDebug(), $result['debug']);
+    }
+
+    /** @test */
+    public function email_headers_can_be_omitted(): void
+    {
+        $message = $this->sentEmailWithDebug();
+        $result = (new ResultNormalizer(__DIR__, false, false))->normalize($message);
+
+        $this->assertSame(['id' => $message->getMessageId()], $result);
+    }
+
+    /** @test */
+    public function omitting_email_details_also_omits_smtp_debug(): void
+    {
+        $message = $this->sentEmailWithDebug();
+        $result = (new ResultNormalizer(__DIR__, true, false))->normalize($message);
+
+        $this->assertSame(['id' => $message->getMessageId()], $result);
     }
 
     /**
@@ -211,6 +254,21 @@ final class ResultNormalizerTest extends TestCase
         $normalizer = new ResultNormalizer(__DIR__);
 
         $this->assertSame($this->normalizedValues(), $normalizer->normalize($this->rawValues()));
+    }
+
+    private function sentEmailWithDebug(): SentMessage
+    {
+        $email = (new Email())
+            ->from('sender@example.com')
+            ->to('recipient@example.com')
+            ->bcc('hidden@example.com')
+            ->subject('Test')
+            ->text('Body')
+        ;
+        $message = new SentMessage($email, Envelope::create($email));
+        $message->appendDebug('> RCPT TO:<hidden@example.com>');
+
+        return $message;
     }
 
     private function rawValues(): array
